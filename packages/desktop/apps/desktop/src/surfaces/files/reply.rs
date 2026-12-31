@@ -630,12 +630,23 @@ pub(crate) fn load_media(
 }
 
 pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) -> bool {
-    if web_menu(app, href, LinkSource::Chat, press, tx) {
+    menu_in_message(app, href, None, None, press, tx)
+}
+
+pub(crate) fn menu_in_message(
+    app: &mut App,
+    href: &str,
+    session: Option<&str>,
+    message: Option<&str>,
+    press: PointerPress,
+    tx: &mut Tx,
+) -> bool {
+    if web_menu_in_message(app, href, LinkSource::Chat, session, message, press, tx) {
         return true;
     }
     let menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
     if !app.can_reveal_outside() { return false; }
-    let Some(resolved) = target(app, None, href, TargetMode::StrictMenu) else { return false };
+    let Some(resolved) = target(app, session, href, TargetMode::StrictMenu) else { return false };
     let dir = resolved.dir;
     let path = match resolved.link {
         // `target` gives the pinned physical root, or the session's own directory where
@@ -670,12 +681,20 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
     };
     let reveal_path = verified.path;
     let open_href = href.to_owned();
-    popup::open(app, menu, press, tx, move |app, id, tx| match id {
-        Some("open") => app.open_reply_link(&open_href, tx),
-        Some("manager") if is_plain_dir && app.can_open_in() => app.open_in_at(crate::open_in::FINDER, &reveal_path),
-        Some("manager") => crate::open_in::reveal_abs(app, reveal_path),
-        _ => {}
-    });
+    popup::context::open_with_message_plugins(
+        app,
+        menu,
+        session,
+        message,
+        press,
+        move |app, id, tx| match id {
+            Some("open") => app.open_reply_link(&open_href, tx),
+            Some("manager") if is_plain_dir && app.can_open_in() => app.open_in_at(crate::open_in::FINDER, &reveal_path),
+            Some("manager") => crate::open_in::reveal_abs(app, reveal_path),
+            _ => {}
+        },
+        tx,
+    );
     true
 }
 
@@ -683,10 +702,25 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
 /// click opens it, per `Settings > Browser` (`Open links in`)), the other place where the pane can
 /// take it, and Copy link. False, with no menu, for anything but an `http(s)` address.
 pub(crate) fn web_menu(app: &mut App, href: &str, source: LinkSource, press: PointerPress, tx: &mut Tx) -> bool {
+    web_menu_in_message(app, href, source, None, None, press, tx)
+}
+
+fn web_menu_in_message(
+    app: &mut App,
+    href: &str,
+    source: LinkSource,
+    session: Option<&str>,
+    message: Option<&str>,
+    press: PointerPress,
+    tx: &mut Tx,
+) -> bool {
     if !web_url(href) {
         return false;
     }
-    let sid = app.active_session_id().map(str::to_owned);
+    let sid = session
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
+        .or_else(|| app.active_session_id().map(str::to_owned));
     let can_pane = app.links_open_in_pane(sid.as_deref());
     let mut menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
     if can_pane && app.browser_links_in_opencode() {
@@ -700,11 +734,19 @@ pub(crate) fn web_menu(app: &mut App, href: &str, source: LinkSource, press: Poi
     }
     let menu = menu.item(Item::new("copy", t!("rune.link.menu.copy")));
     let url = href.to_owned();
-    popup::open(app, menu, press, tx, move |app, id, tx| match id {
-        Some("external") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::External, tx),
-        Some("pane") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::Pane, tx),
-        Some("copy") => tx.copy(url),
-        _ => {}
-    });
+    popup::context::open_with_message_plugins(
+        app,
+        menu,
+        session,
+        message,
+        press,
+        move |app, id, tx| match id {
+            Some("external") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::External, tx),
+            Some("pane") => app.route_web_or_app_link(sid.as_deref(), &url, source, LinkOpen::Pane, tx),
+            Some("copy") => tx.copy(url),
+            _ => {}
+        },
+        tx,
+    );
     true
 }

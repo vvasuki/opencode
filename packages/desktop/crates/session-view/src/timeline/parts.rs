@@ -264,7 +264,7 @@ fn on_bubble_link_secondary(
     if let Some(sid) = crate::user_parts::session_of_link(link) {
         s.dismiss_chip_preview(tx);
         s.session_chip_menu(sid, press, tx);
-    } else if !s.reply_link_menu(link, press, tx) {
+    } else if !s.reply_link_menu_in_message(link, msg_session, Some(msg_id), press, tx) {
         let at = crate::images::menu::MenuAt {
             session: msg_session.map(str::to_owned).or_else(|| s.active_session_id().map(str::to_owned)),
             message: Some(msg_id.to_owned()),
@@ -292,7 +292,7 @@ mod ops {
         fn open_session(&mut self, sid: &str, tx: &mut Tx);
         fn open_link(&mut self, link: &str, tx: &mut Tx);
         fn session_chip_menu(&mut self, sid: &str, press: PointerPress, tx: &mut Tx);
-        fn reply_link_menu(&mut self, link: &str, press: PointerPress, tx: &mut Tx) -> bool;
+        fn reply_link_menu_in_message(&mut self, link: &str, session: Option<&str>, message: Option<&str>, press: PointerPress, tx: &mut Tx) -> bool;
         fn active_session_id(&self) -> Option<&str>;
         fn context_menu(&mut self, at: MenuAt, press: PointerPress, tx: &mut Tx);
     }
@@ -330,7 +330,7 @@ mod ops {
         fn open_session(&mut self, sid: &str, tx: &mut Tx) { <S as TimelineHost>::open_session(self, sid, tx); }
         fn open_link(&mut self, link: &str, tx: &mut Tx) { <S as TimelineHost>::open_link(self, link, tx); }
         fn session_chip_menu(&mut self, sid: &str, press: PointerPress, tx: &mut Tx) { <S as TimelineHost>::session_chip_menu(self, sid, press, tx); }
-        fn reply_link_menu(&mut self, link: &str, press: PointerPress, tx: &mut Tx) -> bool { <S as TimelineHost>::reply_link_menu(self, link, press, tx) }
+        fn reply_link_menu_in_message(&mut self, link: &str, session: Option<&str>, message: Option<&str>, press: PointerPress, tx: &mut Tx) -> bool { <S as TimelineHost>::reply_link_menu_in_message(self, link, session, message, press, tx) }
         fn active_session_id(&self) -> Option<&str> { <S as TimelineHost>::active_session_id(self) }
         fn context_menu(&mut self, at: MenuAt, press: PointerPress, tx: &mut Tx) { <S as TimelineHost>::context_menu(self, at, press, tx); }
     }

@@ -174,6 +174,50 @@ pub(crate) fn run_plugin_message_item(s: &mut App, session: &str, message_id: &s
     crate::plugin_host::commands::run_message_menu_item(s, key, session, message_id, role, &text, tx)
 }
 
+/// Opens a context `menu` (such as a link menu inside a message) with any `session.message`
+/// plugin items and `session.message.menu` slot rows appended, routing plugin picks before `pick`.
+pub(crate) fn open_with_message_plugins(
+    s: &mut App,
+    mut menu: Menu,
+    session: Option<&str>,
+    message: Option<&str>,
+    press: PointerPress,
+    pick: impl FnOnce(&mut App, Option<&str>, &mut Tx) + 'static,
+    tx: &mut Tx,
+) {
+    let resolved = message.and_then(|mid| {
+        let sid = session
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+            .or_else(|| s.active_session_id().map(str::to_owned))?;
+        Some((sid, mid.to_owned()))
+    });
+    if let Some((sid, mid)) = resolved.as_ref() {
+        menu = append_plugin_message_items(s, sid, mid, menu);
+    }
+    let use_drawn = resolved.is_some()
+        && crate::plugin_host::has_slot(s, opencode_plugin_spec::SlotName::SessionMessageMenu);
+    let sid_pick = resolved.as_ref().map(|(sid, _)| sid.clone());
+    let mid_pick = resolved.as_ref().map(|(_, mid)| mid.clone());
+    let on_pick = move |app: &mut App, picked: Option<&str>, tx: &mut Tx| {
+        clear_message_menu_snapshot(app);
+        if let (Some(id), Some(sid), Some(mid)) = (picked, sid_pick.as_deref(), mid_pick.as_deref())
+            && run_plugin_message_item(app, sid, mid, id, tx)
+        {
+            return;
+        }
+        pick(app, picked, tx);
+    };
+    if use_drawn {
+        crate::popup::open_drawn(s, menu, press, tx, on_pick);
+        if let Some((sid, mid)) = resolved {
+            snapshot_message_menu(s, &sid, &mid);
+        }
+    } else {
+        crate::popup::open(s, menu, press, tx, on_pick);
+    }
+}
+
 fn touch_copy_message_item() -> Item {
     Item::new(COPY_MESSAGE, opencode_i18n::t!("ui.message.copyMessage")).icon(&ic::OUTLINE_COPY)
 }

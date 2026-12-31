@@ -424,11 +424,21 @@ impl session_view::TimelineHost for App {
         true
     }
     fn reply_link_menu(&mut self, url: &str, press: rune::PointerPress, tx: &mut Tx) -> bool {
+        self.reply_link_menu_in_message(url, None, None, press, tx)
+    }
+    fn reply_link_menu_in_message(
+        &mut self,
+        url: &str,
+        session: Option<&str>,
+        message: Option<&str>,
+        press: rune::PointerPress,
+        tx: &mut Tx,
+    ) -> bool {
         if let Some(id) = crate::deep_links::message_session(url) {
             self.open_session_chip_menu(id, press, tx);
             return true;
         }
-        crate::files::reply::menu(self, url, press, tx)
+        crate::files::reply::menu_in_message(self, url, session, message, press, tx)
     }
     fn transcript_media(&self) -> bool {
         self.settings.transcript_media()

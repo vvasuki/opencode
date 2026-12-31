@@ -274,6 +274,10 @@ pub trait TimelineHost: Sized + 'static {
     }
     /// Desktop supplies contextual actions and resolves media on the session's own machine.
     fn reply_link_menu(&mut self, _url: &str, _press: rune::PointerPress, _tx: &mut Tx) -> bool { false }
+    /// Like [`Self::reply_link_menu`], with the containing `(session, message)` when inside a message.
+    fn reply_link_menu_in_message(&mut self, url: &str, _session: Option<&str>, _message: Option<&str>, press: rune::PointerPress, tx: &mut Tx) -> bool {
+        self.reply_link_menu(url, press, tx)
+    }
     /// Settings › Experimental › Media in the timeline (`general.transcriptMedia`, `opencode#68464`).
     fn transcript_media(&self) -> bool { false }
     fn sources_enabled(&self) -> bool { self.knobs().get(&crate::knobs::SOURCES_ENABLED) > 0.5 }

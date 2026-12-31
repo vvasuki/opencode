@@ -288,7 +288,7 @@ mod ops {
         fn open_session(&mut self, id: &str, tx: &mut Tx);
         fn open_link(&mut self, url: &str, tx: &mut Tx);
         fn session_chip_menu(&mut self, id: &str, press: PointerPress, tx: &mut Tx);
-        fn reply_link_menu(&mut self, url: &str, press: PointerPress, tx: &mut Tx) -> bool;
+        fn reply_link_menu_in_message(&mut self, url: &str, session: Option<&str>, message: Option<&str>, press: PointerPress, tx: &mut Tx) -> bool;
         fn active_session_id(&self) -> Option<&str>;
         fn context_menu(&mut self, at: MenuAt, press: PointerPress, tx: &mut Tx);
     }
@@ -301,7 +301,7 @@ mod ops {
         fn open_session(&mut self, id: &str, tx: &mut Tx) { <S as TimelineHost>::open_session(self, id, tx); }
         fn open_link(&mut self, url: &str, tx: &mut Tx) { <S as TimelineHost>::open_link(self, url, tx); }
         fn session_chip_menu(&mut self, id: &str, press: PointerPress, tx: &mut Tx) { <S as TimelineHost>::session_chip_menu(self, id, press, tx); }
-        fn reply_link_menu(&mut self, url: &str, press: PointerPress, tx: &mut Tx) -> bool { <S as TimelineHost>::reply_link_menu(self, url, press, tx) }
+        fn reply_link_menu_in_message(&mut self, url: &str, session: Option<&str>, message: Option<&str>, press: PointerPress, tx: &mut Tx) -> bool { <S as TimelineHost>::reply_link_menu_in_message(self, url, session, message, press, tx) }
         fn active_session_id(&self) -> Option<&str> { <S as TimelineHost>::active_session_id(self) }
         fn context_menu(&mut self, at: MenuAt, press: PointerPress, tx: &mut Tx) { <S as TimelineHost>::context_menu(self, at, press, tx); }
     }
@@ -338,7 +338,7 @@ fn on_md_link_secondary(
     if let Some(id) = session_of_link(url).or_else(|| session_of_raw_link(url)) {
         s.dismiss_chip_preview(tx);
         s.session_chip_menu(id, press, tx);
-    } else if (unverified_code_link(url, code_links) || !s.reply_link_menu(url, press, tx))
+    } else if (unverified_code_link(url, code_links) || !s.reply_link_menu_in_message(url, target.0, target.1, press, tx))
         && let Some(mid) = target.1
     {
         let at = crate::images::menu::MenuAt {
